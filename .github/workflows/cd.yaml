@@ -30,6 +30,11 @@ jobs:
               exit 1
             fi
 
+            DOCKER="docker"
+            if ! docker info >/dev/null 2>&1; then
+              DOCKER="sudo docker"
+            fi
+
             # Clone repository if not present
             if [ ! -d "$HOME/Toxic-Comment-Classifier" ]; then
               git clone https://github.com/vyash0048-bit/Toxic-Comment-Classifier.git "$HOME/Toxic-Comment-Classifier"
@@ -38,45 +43,44 @@ jobs:
             cd "$HOME/Toxic-Comment-Classifier"
             git pull origin main
 
-            # Stop any legacy systemd process or running container and reclaim disk space
+            # Stop legacy systemd service and existing containers, then reclaim disk space
             sudo systemctl stop toxic-app 2>/dev/null || true
-            docker stop toxic-app 2>/dev/null || true
-            docker rm toxic-app 2>/dev/null || true
-            docker system prune -af 2>/dev/null || true
-            rm -rf venv .dvc/cache 2>/dev/null || true
+            $DOCKER stop toxic-app 2>/dev/null || true
+            $DOCKER rm toxic-app 2>/dev/null || true
+            $DOCKER system prune -af --volumes 2>/dev/null || true
+            $DOCKER builder prune -af 2>/dev/null || true
+            sudo apt-get clean 2>/dev/null || true
+            sudo rm -rf /var/cache/apt/archives/* /tmp/* 2>/dev/null || true
+            sudo journalctl --vacuum-size=50M 2>/dev/null || true
+            rm -rf venv .dvc/cache artifacts ~/.cache/pip ~/.cache/uv 2>/dev/null || true
             df -h /
 
             # Install uv if not present
             if ! command -v uv &> /dev/null; then
               curl -LsSf https://astral.sh/uv/install.sh | sh
-              export PATH="$HOME/.local/bin:$PATH"
             fi
             export PATH="$HOME/.local/bin:$PATH"
 
             # Install DVC globally using uv
             uv tool install dvc
 
-            # Pull inference artifacts from DagsHub using GitHub Secret
+            # Pull only inference artifacts from DagsHub using GitHub Secret
             dvc remote modify origin --local auth basic
             dvc remote modify origin --local user vyash0048
             dvc remote modify origin --local password "$DAGSHUB_USER_TOKEN"
 
-            dvc pull \
+            dvc pull -f \
               artifacts/bilstm_training/bilstm_model.keras \
-              artifacts/bilstm_training/keras_tokenizer.joblib \
+              artifacts/bilstm_training/tokenizer_config.json \
               artifacts/bilstm_training/optimal_thresholds.joblib \
               artifacts/model_training/model.joblib \
+              artifacts/model_training/optimal_thresholds.joblib \
               artifacts/data_preprocessing/vectorizer.joblib \
               -r origin
 
-            # Pull optional newer artifacts if already pushed to DVC remote
-            dvc pull artifacts/model_training/optimal_thresholds.joblib -r origin || true
-            dvc pull artifacts/bilstm_training/tokenizer_config.json -r origin || true
-
-            # Generate tokenizer_config.json if not yet tracked in remote
-            if [ ! -f artifacts/bilstm_training/tokenizer_config.json ]; then
-              uv run --python 3.12 --with tensorflow-cpu --with joblib python convert_tokenizer.py
-            fi
+            # Remove DVC cache immediately so Docker build doesn't duplicate artifact storage
+            rm -rf .dvc/cache ~/.cache/uv 2>/dev/null || true
+            df -h /
 
             # Verify model files
             echo "--- FILE SIZES ---"
@@ -86,8 +90,8 @@ jobs:
             echo "------------------"
 
             # Build and run production Docker container
-            docker build -t toxic-comment-classifier:latest .
-            docker run -d \
+            $DOCKER build -t toxic-comment-classifier:latest .
+            $DOCKER run -d \
               --name toxic-app \
               --restart unless-stopped \
               -p 5000:5000 \
@@ -106,5 +110,5 @@ jobs:
             done
 
             echo "Health check failed! Container logs:"
-            docker logs toxic-app
+            $DOCKER logs toxic-app
             exit 1
