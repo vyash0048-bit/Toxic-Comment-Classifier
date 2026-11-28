@@ -21,7 +21,7 @@ Online platforms and moderation workflows need fast, automated scoring of user-g
 3. **Baseline Training & Evaluation (`stage_03`–`stage_04`)**: Trains `OneVsRestClassifier(LogisticRegression)` (`max_iter=200`) on the sparse TF-IDF training matrix, tunes per-label F1-maximizing thresholds on the validation split, evaluates on the blind test set, writes `metrics.json`, and logs parameters/metrics to MLflow on DagsHub (fault-tolerant if offline/unauthenticated).
 4. **Deep Learning Training & Evaluation (`stage_05`–`stage_06`)**: Fits a Keras `Tokenizer` (top `20,000` words) on the same `80/20` stratified split (`random_state=42`), downloads/loads FastText 300D embeddings, trains a Keras `Sequential` BiLSTM network, tunes per-label F1-maximizing probability thresholds on the validation split, exports both `keras_tokenizer.joblib` and dependency-free `tokenizer_config.json`, evaluates on `test.csv`, writes `metrics.json`, and logs to MLflow on DagsHub.
 5. **Serving & Deployment**:
-   - **Dockerized Gunicorn + Flask API & Web Dashboard (`flask_app.py` + `templates/index.html`)**: Containerized via a multi-stage `Dockerfile` and deployed to **AWS EC2** via GitHub Actions CD (`.github/workflows/cd.yaml`) with post-deploy `/health` verification.
+   - **Dockerized Gunicorn + Flask API & Web Dashboard (`flask_app.py` + `templates/index.html`)**: Containerized via a slim non-root `Dockerfile` and deployed to **AWS EC2** via GitHub Actions CD (`.github/workflows/cd.yaml`) with post-deploy `/health` verification.
    - **Gradio Web App (`app.py`)**: Targets **Hugging Face Spaces** with `@spaces.GPU` (ZeroGPU) inference and non-blocking background MongoDB prediction logging.
 
 ---
@@ -44,7 +44,7 @@ Online platforms and moderation workflows need fast, automated scoring of user-g
 | **Pipeline & Versioning** | `dvc` (Data Version Control) | `dvc.yaml`, `dvc.lock`, `.dvc/config`, `.github/workflows/cd.yaml` | Tracks the 6-stage training DAG, caches datasets/models, and pulls inference artifacts (`bilstm_model.keras`, `keras_tokenizer.joblib`, `tokenizer_config.json`, `optimal_thresholds.joblib`, `model.joblib`, `vectorizer.joblib`) onto EC2 during CD. |
 | **Experiment Tracking** | `mlflow`, `dagshub` | `utils/mlflow_utils.py`, `model_evaluation.py`, `bilstm_evaluation.py` | Logs preprocessing/training parameters and per-label/mean test metrics to DagsHub (`vyash0048/Toxic-Comment-Classifier`), wrapped in fault-tolerant error handling. |
 | **Config & Validation** | `pyYAML`, `python-box` (`ConfigBox`), `ensure` (`@ensure_annotations`), `python-dotenv` | `utils/common.py`, `config/configuration.py`, `data_ingestion.py`, `app.py` | Parses `config/config.yaml` and `params.yaml` into dot-accessible `ConfigBox` objects, enforces runtime type annotations on utility helpers, and loads `.env` variables. |
-| **Containerization, CI/CD & Testing** | `Docker` (multi-stage), `GitHub Actions`, `uv`, `flake8`, `pytest` | `Dockerfile`, `.github/workflows/ci.yaml`, `.github/workflows/cd.yaml`, `tests/*` | Multi-stage Docker build keeps runtime image lean; CI runs `flake8`, mandatory `pytest -v`, and `docker build`; CD pulls DVC artifacts and deploys the Docker container on AWS EC2 with a `/health` smoke check. |
+| **Containerization, CI/CD & Testing** | `Docker` (`python:3.12-slim`), `GitHub Actions`, `uv`, `flake8`, `pytest` | `Dockerfile`, `.github/workflows/ci.yaml`, `.github/workflows/cd.yaml`, `tests/*` | Slim non-root Docker build fits within EC2's 6.7 GB root volume; CI runs `flake8`, mandatory `pytest -v`, and `docker build`; CD pulls DVC artifacts and deploys the Docker container on AWS EC2 with a `/health` smoke check. |
 
 ---
 
@@ -287,7 +287,7 @@ Toxic-Comment-Classifier/
 ├── .env                                   # Local environment variables (gitignored)
 ├── .gitattributes                         # Git LFS tracking for *.keras, *.joblib, *.jpg
 ├── .gitignore                             # Python, env, artifacts/*, logs/, *.vec*, cv_pointers.md
-├── Dockerfile                             # Multi-stage python:3.12-slim Gunicorn Flask container
+├── Dockerfile                             # Slim non-root python:3.12-slim Gunicorn Flask container
 ├── LICENSE                                # MIT License (2026 vyash0048-bit)
 ├── PROJECT_OVERVIEW.md                    # This technical reference document
 ├── README.md                              # Project documentation & badges

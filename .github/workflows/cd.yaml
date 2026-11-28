@@ -78,8 +78,8 @@ jobs:
               artifacts/data_preprocessing/vectorizer.joblib \
               -r origin
 
-            # Remove DVC cache immediately so Docker build doesn't duplicate artifact storage
-            rm -rf .dvc/cache ~/.cache/uv 2>/dev/null || true
+            # Remove DVC cache and uv/dvc tool storage before Docker build to maximize EC2 free disk
+            rm -rf .dvc/cache ~/.cache/uv ~/.local/share/uv 2>/dev/null || true
             df -h /
 
             # Verify model files

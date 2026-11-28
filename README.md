@@ -70,7 +70,7 @@ Dual TF-IDF (word + character n-grams) with 110K features (50K word + 60K char) 
 <td width="50%">
 
 ### 🚀 Production-Ready MLOps
-Reproducible 6-stage DVC pipeline, fault-tolerant MLflow/DagsHub tracking, multi-stage Docker + Gunicorn serving on AWS EC2, and automated CI/CD.
+Reproducible 6-stage DVC pipeline, fault-tolerant MLflow/DagsHub tracking, slim non-root Docker + Gunicorn serving on AWS EC2, and automated CI/CD.
 
 </td>
 </tr>
@@ -304,7 +304,7 @@ Toxic-Comment-Classifier/
 ├── 📄 flask_app.py              # Flask REST API + dashboard (served via Gunicorn in Docker)
 ├── 📄 main.py                   # Full training pipeline runner
 ├── 📄 convert_tokenizer.py      # Exports Keras tokenizer to TF-free JSON config
-├── 📄 Dockerfile                # Multi-stage Gunicorn container deployment
+├── 📄 Dockerfile                # Slim non-root Gunicorn container deployment
 ├── 📄 dvc.yaml                  # DVC pipeline definition
 ├── 📄 params.yaml               # Hyperparameters config
 │
