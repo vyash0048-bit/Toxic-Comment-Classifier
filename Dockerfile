@@ -1,7 +1,9 @@
 FROM python:3.12-slim
 
-# Create a non-root user
-RUN useradd -m -u 1000 user
+# Create a non-root user and writable app/logs directory
+RUN useradd -m -u 1000 user \
+    && mkdir -p /home/user/app/logs \
+    && chown -R user:user /home/user/app
 
 # Set environment variables
 ENV HOME=/home/user \
