@@ -50,8 +50,8 @@ jobs:
             $DOCKER system prune -af --volumes 2>/dev/null || true
             $DOCKER builder prune -af 2>/dev/null || true
             sudo apt-get clean 2>/dev/null || true
-            sudo rm -rf /var/cache/apt/archives/* /tmp/* 2>/dev/null || true
-            sudo journalctl --vacuum-size=50M 2>/dev/null || true
+            sudo rm -rf /var/cache/apt/archives/* /tmp/* /var/log/journal/* 2>/dev/null || true
+            sudo journalctl --vacuum-size=20M 2>/dev/null || true
             rm -rf venv .dvc/cache artifacts ~/.cache/pip ~/.cache/uv 2>/dev/null || true
             df -h /
 

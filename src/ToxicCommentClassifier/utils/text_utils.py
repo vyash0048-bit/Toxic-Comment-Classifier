@@ -1,14 +1,22 @@
+import math
 import re
 import numpy as np
-import pandas as pd
 from sklearn.metrics import f1_score as compute_f1
 
 LABELS = ["toxic", "severe_toxic", "obscene", "threat", "insult", "identity_hate"]
 
 
+def _is_missing(text) -> bool:
+    if text is None:
+        return True
+    if isinstance(text, (float, np.floating)):
+        return math.isnan(float(text))
+    return type(text).__name__ == "NAType"
+
+
 def clean_text(text) -> str:
     """Normalize raw comment text consistently across training and inference."""
-    text = "" if pd.isna(text) else str(text).lower()
+    text = "" if _is_missing(text) else str(text).lower()
     text = re.sub(r"\n", " ", text)
     text = re.sub(r"https?://\S+|www\.\S+", " URL ", text)
     return re.sub(r"\s+", " ", text).strip() or "unknown"

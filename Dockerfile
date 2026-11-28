@@ -12,9 +12,15 @@ ENV HOME=/home/user \
 
 WORKDIR /home/user/app
 
-# Install only deployment Python dependencies from pre-built wheels (lean image for EC2 disk limits)
+# Install TensorFlow CPU first and strip C++ headers (~255 MB) to fit tight EC2 root volumes
+RUN pip install --no-cache-dir tensorflow-cpu \
+    && rm -rf /usr/local/lib/python3.12/site-packages/tensorflow/include \
+    && find /usr/local/lib/python3.12/site-packages -name "__pycache__" -type d -exec rm -rf {} +
+
+# Install lightweight inference & web dependencies
 COPY requirements-deploy.txt ./
-RUN pip install --no-cache-dir -r requirements-deploy.txt
+RUN pip install --no-cache-dir -r requirements-deploy.txt \
+    && find /usr/local/lib/python3.12/site-packages -name "__pycache__" -type d -exec rm -rf {} +
 
 # Copy application code and inference artifacts (respects .dockerignore)
 COPY --chown=user:user . .

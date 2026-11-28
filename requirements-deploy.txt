@@ -4,10 +4,8 @@ gunicorn
 scikit-learn
 joblib
 numpy
-pandas
 pyYAML
 python-box
 ensure
 python-dotenv
-tqdm
 tensorflow-cpu
