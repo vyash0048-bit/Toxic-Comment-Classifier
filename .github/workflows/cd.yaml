@@ -62,7 +62,7 @@ jobs:
             export PATH="$HOME/.local/bin:$PATH"
 
             # Install DVC globally using uv
-            uv tool install dvc
+            uv tool install --force dvc
 
             # Pull only inference artifacts from DagsHub using GitHub Secret
             dvc remote modify origin --local auth basic
@@ -78,8 +78,9 @@ jobs:
               artifacts/data_preprocessing/vectorizer.joblib \
               -r origin
 
-            # Remove DVC cache and uv/dvc tool storage before Docker build to maximize EC2 free disk
-            rm -rf .dvc/cache ~/.cache/uv ~/.local/share/uv 2>/dev/null || true
+            # Remove DVC tool & cache before Docker build to maximize EC2 free disk
+            uv tool uninstall dvc 2>/dev/null || true
+            rm -rf .dvc/cache ~/.cache/uv ~/.local/share/uv ~/.local/bin/dvc 2>/dev/null || true
             df -h /
 
             # Verify model files
