@@ -1,6 +1,6 @@
-# Minimal requirements for Flask API inference (LR + BiLSTM models)
+# Minimal requirements for Flask + Gunicorn inference (LR + BiLSTM models)
 Flask
-Flask-Cors
+gunicorn
 scikit-learn
 joblib
 numpy
@@ -9,6 +9,5 @@ pyYAML
 python-box
 ensure
 python-dotenv
-pymongo
 tqdm
 tensorflow-cpu

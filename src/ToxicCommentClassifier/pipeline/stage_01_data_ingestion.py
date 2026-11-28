@@ -1,4 +1,3 @@
-import os
 from src.ToxicCommentClassifier.config.configuration import ConfigurationManager
 from src.ToxicCommentClassifier.components.data_ingestion import DataIngestion
 from src.ToxicCommentClassifier.logger import logger

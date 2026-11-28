@@ -1,5 +1,3 @@
-
-
 <div align="center">
 
 # 🛡️ Toxic Comment Classifier
@@ -7,7 +5,7 @@
 ### *AI-Powered Real-Time Content Moderation*
 
 <p>
-  <img src="https://readme-typing-svg.herokuapp.com?font=Fira+Code&weight=600&size=22&pause=1000&color=6366F1&center=true&vCenter=true&random=false&width=600&lines=Multi-Label+Toxicity+Detection;Logistic+Regression+%2B+BiLSTM;FastText+300D+Embeddings;Real-Time+Comment+Analysis;97%25+Mean+ROC-AUC+Score" alt="Typing SVG" />
+  <img src="https://readme-typing-svg.herokuapp.com?font=Fira+Code&weight=600&size=22&pause=1000&color=6366F1&center=true&vCenter=true&random=false&width=600&lines=Multi-Label+Toxicity+Detection;Logistic+Regression+%2B+BiLSTM;FastText+300D+Embeddings;Real-Time+Comment+Analysis;~97%25+Mean+ROC-AUC+Score" alt="Typing SVG" />
 </p>
 
 <p>
@@ -30,8 +28,8 @@
 
 <br/>
 
-> Detect **toxic**, **obscene**, **threatening**, and **hateful** language in real-time  
-> using a dual-model architecture powered by TF-IDF and FastText embeddings.
+> Detect **toxic**, **severe_toxic**, **obscene**, **threat**, **insult**, and **identity_hate** language in real-time  
+> using a dual-model architecture powered by 110K TF-IDF features and FastText 300D embeddings.
 
 <br/>
 
@@ -52,13 +50,13 @@
 <td width="50%">
 
 ### 🎯 Dual-Model Architecture
-Choose between a blazing-fast **Logistic Regression** baseline or a deep **Bidirectional LSTM** model — both trained on 6 toxicity categories.
+Choose between a fast **Logistic Regression** baseline or a deep **Bidirectional LSTM** model — both trained on 6 toxicity categories with calibrated per-label thresholds.
 
 </td>
 <td width="50%">
 
-### 📊 97% Mean ROC-AUC
-Industry-grade classification performance with per-label optimized decision thresholds and comprehensive evaluation metrics.
+### 📊 ~97% Mean ROC-AUC
+Evaluated across 66,538 labeled blind test comments (`0.9685` LR / `0.9663` BiLSTM) with per-label F1-optimized decision thresholds.
 
 </td>
 </tr>
@@ -66,13 +64,13 @@ Industry-grade classification performance with per-label optimized decision thre
 <td width="50%">
 
 ### 🔬 Advanced NLP Features
-Dual TF-IDF (word + character n-grams) with 110K features and pre-trained FastText 300D embeddings for deep semantic understanding.
+Dual TF-IDF (word + character n-grams) with 110K features (50K word + 60K char) and pre-trained FastText 300D embeddings.
 
 </td>
 <td width="50%">
 
 ### 🚀 Production-Ready MLOps
-End-to-end reproducible pipeline with DVC versioning, MLflow experiment tracking, Docker containerization, and Hugging Face deployment.
+Reproducible 6-stage DVC pipeline, fault-tolerant MLflow/DagsHub tracking, multi-stage Docker + Gunicorn serving on AWS EC2, and automated CI/CD.
 
 </td>
 </tr>
@@ -85,13 +83,13 @@ End-to-end reproducible pipeline with DVC versioning, MLflow experiment tracking
 ```mermaid
 flowchart LR
     subgraph Data["📦 Data Layer"]
-        A[(MongoDB)] -->|PyMongo| B[Data Ingestion]
-        K -->|Async Store| A
+        A[(MongoDB)] -->|PyMongo Export| B[Data Ingestion]
+        HF -->|Background Thread| A
     end
 
     subgraph Preprocessing["⚙️ Feature Engineering"]
         B --> C[Text Cleaning]
-        C --> D["TF-IDF\n(Word + Char)"]
+        C --> D["TF-IDF\n(50K Word + 60K Char)"]
         C --> E["Keras Tokenizer\n+ Padding"]
     end
 
@@ -101,14 +99,14 @@ flowchart LR
     end
 
     subgraph Evaluation["📊 Evaluation"]
-        F --> H[ROC-AUC / F1]
-        G --> I["Threshold\nOptimization"]
-        I --> H
+        F --> T1["LR Threshold\nTuning"] --> H[ROC-AUC / F1]
+        G --> T2["BiLSTM Threshold\nTuning"] --> H
     end
 
     subgraph Deployment["🚀 Deployment"]
         H --> J[MLflow + DagsHub]
-        H --> K["AWS EC2\n(Flask + CD)"]
+        H --> K["AWS EC2\n(Docker + Gunicorn + Flask)"]
+        H --> HF["Hugging Face Spaces\n(Gradio + ZeroGPU)"]
     end
 
     style Data fill:#1e1b4b,stroke:#6366f1,color:#fff
@@ -133,7 +131,7 @@ flowchart LR
 | **Word TF-IDF** | N-grams `(1, 2)` · 50,000 features · Sublinear TF |
 | **Char TF-IDF** | N-grams `(3, 5)` · 60,000 features · Sublinear TF |
 | **Classifier** | `OneVsRestClassifier(LogisticRegression)` |
-| **Solver** | SAGA · Regularization C=0.5 |
+| **Solver & Convergence** | SAGA · `C=0.5` · `max_iter=200` |
 | **Total Features** | ~110,000 sparse dimensions |
 
 </details>
@@ -145,8 +143,8 @@ flowchart LR
 
 | Layer | Configuration |
 |:--|:--|
-| **Embedding** | FastText 300D · Vocab 20K · Non-trainable |
-| **SpatialDropout1D** | Rate: 0.2 |
+| **Embedding** | FastText 300D (`wiki-news-300d-1M.vec`) · Vocab 20K · Non-trainable |
+| **SpatialDropout1D** | Configured via `BiLSTMTraining.spatial_dropout` (`0.2`) |
 | **Bidirectional LSTM** | 128 units · Return sequences · Dropout 0.2 |
 | **GlobalMaxPool1D** | Temporal max pooling |
 | **Dense** | 64 units · ReLU activation |
@@ -161,21 +159,23 @@ flowchart LR
 
 ## 📊 Performance Comparison
 
+Metrics below reflect the current serialized evaluation outputs in `artifacts/model_evaluation/metrics.json` and `artifacts/bilstm_evaluation/metrics.json` (evaluated on 66,538 valid labeled test comments):
+
 <div align="center">
 
 | Category | LR ROC-AUC | BiLSTM ROC-AUC | LR F1 | BiLSTM F1 | LR Recall | BiLSTM Recall |
 |:--|:--:|:--:|:--:|:--:|:--:|:--:|
-| 🔴 **Toxic** | 0.9424 | **0.9461** | **0.6567** | 0.6284 | 0.6804 | **0.8683** |
-| 🟣 **Severe Toxic** | 0.9849 | **0.9897** | 0.3189 | **0.3791** | 0.2915 | **0.7929** |
-| 🟠 **Obscene** | **0.9752** | 0.9742 | **0.6814** | 0.6415 | 0.6215 | **0.8306** |
-| 🔵 **Threat** | 0.9905 | **0.9914** | 0.3426 | **0.4326** | 0.2322 | **0.6777** |
-| 🟡 **Insult** | 0.9702 | **0.9730** | 0.6038 | **0.6389** | 0.5091 | **0.7723** |
-| ⚫ **Identity Hate** | **0.9435** | 0.9419 | 0.3827 | **0.5864** | 0.2689 | **0.6212** |
+| 🔴 **Toxic** | 0.9431 | **0.9442** | **0.6275** | 0.6239 | 0.8189 | **0.8654** |
+| 🟣 **Severe Toxic** | 0.9857 | **0.9889** | 0.3525 | **0.3881** | 0.6948 | **0.7629** |
+| 🟠 **Obscene** | **0.9762** | 0.9746 | 0.6632 | **0.6656** | **0.7990** | 0.7946 |
+| 🔵 **Threat** | **0.9919** | 0.9795 | **0.4851** | 0.2854 | 0.5024 | **0.6019** |
+| 🟡 **Insult** | 0.9712 | **0.9716** | **0.6498** | 0.6360 | 0.7231 | **0.7555** |
+| ⚫ **Identity Hate** | **0.9431** | 0.9393 | 0.5236 | **0.5537** | 0.5114 | **0.6250** |
 | | | | | | | |
-| 🏆 **Mean ROC-AUC** | 0.9678 | **0.9694** | — | — | — | — |
+| 🏆 **Mean ROC-AUC** | **0.9685** | 0.9663 | — | — | — | — |
 
 <br/>
-<em>Note: The BiLSTM model significantly outperforms the baseline in <b>Recall</b> across all categories by finding the optimal classification thresholds during evaluation. This makes it far more effective at catching toxic comments in real-world moderation systems.</em>
+<em>Note: Both pipelines share the exact `DataPreprocessing.test_size` (0.20) / `random_state` (42) split and per-label F1 threshold tuning (`max_iter=200` for LR), evaluated on 66,538 valid labeled blind test comments.</em>
 
 </div>
 
@@ -189,15 +189,15 @@ The project uses **DVC** (Data Version Control) for a fully reproducible, 6-stag
 flowchart TB
     S1["1️⃣ Data Ingestion\n<i>MongoDB → CSV</i>"]
     S2["2️⃣ Data Preprocessing\n<i>Clean + TF-IDF</i>"]
-    S3["3️⃣ LR Training\n<i>OneVsRest SAGA</i>"]
-    S4["4️⃣ LR Evaluation\n<i>ROC-AUC + MLflow</i>"]
-    S5["5️⃣ BiLSTM Training\n<i>FastText + LSTM</i>"]
-    S6["6️⃣ BiLSTM Evaluation\n<i>Threshold Tuning</i>"]
+    S3["3️⃣ LR Training\n<i>OneVsRest SAGA + Thresholds</i>"]
+    S4["4️⃣ LR Evaluation\n<i>ROC-AUC + F1 + MLflow</i>"]
+    S5["5️⃣ BiLSTM Training\n<i>FastText + LSTM + Thresholds</i>"]
+    S6["6️⃣ BiLSTM Evaluation\n<i>Threshold Tuning + MLflow</i>"]
 
     S1 --> S2
     S2 --> S3
     S3 --> S4
-    S2 --> S5
+    S1 --> S5
     S5 --> S6
 
     style S1 fill:#312e81,stroke:#818cf8,color:#fff
@@ -221,13 +221,13 @@ dvc repro
 
 | Category | Technologies |
 |:--|:--|
-| **ML / DL** | Scikit-Learn · TensorFlow / Keras · Gensim |
+| **ML / DL** | Scikit-Learn · TensorFlow / Keras |
 | **NLP** | TF-IDF (Word + Char N-grams) · FastText 300D Embeddings |
 | **Data** | MongoDB · Pandas · NumPy · SciPy Sparse |
-| **Web** | Gradio |
+| **Web Serving** | Flask + Gunicorn (EC2/Docker) · Gradio + ZeroGPU (HF Spaces) |
 | **MLOps** | DVC · MLflow · DagsHub |
-| **Deployment** | AWS EC2 (Flask + Systemd + CI/CD) |
-| **Monitoring** | Custom Logging · Async MongoDB Prediction Storage |
+| **Deployment & CI/CD** | AWS EC2 · Docker · GitHub Actions (flake8, pytest, Docker build, SSH CD) |
+| **Monitoring** | Structured Logging · Non-Blocking Background MongoDB Logging (Gradio App) |
 
 </div>
 
@@ -254,7 +254,7 @@ TRAIN_COLLECTION=train
 TEST_COLLECTION=test
 TEST_LABELS_COLLECTION=test_labels
 MLFLOW_TRACKING_URI=https://dagshub.com/your_user/your_repo.mlflow
-DAGSHUB_TOKEN=your_token
+DAGSHUB_USER_TOKEN=your_token
 ```
 
 ### 3. Run the Pipeline
@@ -267,12 +267,32 @@ dvc repro
 python main.py
 ```
 
-### 4. Launch the App
+### 4. Run Tests & Linting
 
 ```bash
-# Start the Flask web dashboard
-python flask_app.py
+flake8 . --exclude=.git,__pycache__,venv,.venv,Toxic-Comment-Classifier --count --select=E9,F63,F7,F82 --show-source --statistics
+pytest -v
 ```
+
+### 5. Launch the App
+
+```bash
+# Start the Flask web dashboard locally
+python flask_app.py
+
+# Or build & run with Docker + Gunicorn
+docker build -t toxic-comment-classifier .
+docker run -p 5000:5000 toxic-comment-classifier
+
+# Or launch the Gradio interface
+python app.py
+```
+
+### Flask API Endpoints
+- `GET /` — Interactive web dashboard (`templates/index.html`)
+- `GET /health` — Health check returning `{"status": "healthy", "models": [...]}`
+- `GET /models` — Available model identifiers (`["lr", "bilstm"]`)
+- `POST /predict` — Body: `{"text": "...", "model": "lr" | "bilstm"}`; returns `predictions` (probabilities), `thresholds`, `flagged` booleans, and `is_toxic`.
 
 <br/>
 
@@ -280,37 +300,37 @@ python flask_app.py
 
 ```
 Toxic-Comment-Classifier/
-├── 📄 app.py                    # Gradio web interface (HF Spaces)
-├── 📄 flask_app.py              # Flask REST API + dashboard
+├── 📄 app.py                    # Gradio web interface (HF Spaces + async MongoDB logging)
+├── 📄 flask_app.py              # Flask REST API + dashboard (served via Gunicorn in Docker)
 ├── 📄 main.py                   # Full training pipeline runner
-├── 📄 Dockerfile                # Container deployment
+├── 📄 convert_tokenizer.py      # Exports Keras tokenizer to TF-free JSON config
+├── 📄 Dockerfile                # Multi-stage Gunicorn container deployment
 ├── 📄 dvc.yaml                  # DVC pipeline definition
 ├── 📄 params.yaml               # Hyperparameters config
 │
 ├── 📂 src/ToxicCommentClassifier/
 │   ├── 📂 components/           # Core ML components
 │   │   ├── data_ingestion.py        # MongoDB data extraction
-│   │   ├── data_preprocessing.py    # Text cleaning + TF-IDF
-│   │   ├── model_training.py        # Logistic Regression
-│   │   ├── model_evaluation.py      # LR metrics + MLflow
-│   │   ├── bilstm_training.py       # BiLSTM + FastText
-│   │   └── bilstm_evaluation.py     # BiLSTM metrics + thresholds
+│   │   ├── data_preprocessing.py    # Text cleaning + TF-IDF FeatureUnion
+│   │   ├── model_training.py        # Logistic Regression + threshold tuning
+│   │   ├── model_evaluation.py      # LR metrics + fault-tolerant MLflow
+│   │   ├── bilstm_training.py       # BiLSTM + FastText + threshold tuning
+│   │   └── bilstm_evaluation.py     # BiLSTM metrics + fault-tolerant MLflow
 │   ├── 📂 pipeline/             # Pipeline orchestration
-│   │   ├── prediction_pipeline.py   # Inference with lazy loading
+│   │   ├── prediction_pipeline.py   # Thread-safe lazy inference + SimpleTokenizer
 │   │   └── stage_01..06_*.py        # Training stage runners
 │   ├── 📂 config/               # Configuration management
-│   └── 📂 entity/               # Data classes & schemas
+│   ├── 📂 entity/               # Data classes & schemas
+│   └── 📂 utils/                # YAML/JSON I/O, shared text_utils, MLflow helper
 │
+├── 📂 tests/                    # Automated pytest suite
 ├── 📂 artifacts/                # Model weights & processed data
 ├── 📂 assets/                   # Visual assets & demo media
 ├── 📂 config/                   # YAML configuration files
-├── 📂 templates/                # Flask HTML dashboard
-└── 📂 research/                 # Jupyter notebooks
+└── 📂 templates/                # Flask HTML dashboard
 ```
 
 <br/>
-
-
 
 ## 📜 License
 

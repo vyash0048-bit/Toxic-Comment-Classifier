@@ -1,27 +1,15 @@
-import os
 import sys
-import re
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import joblib
 from sklearn.metrics import roc_auc_score, accuracy_score, precision_score, recall_score, f1_score, log_loss
 from src.ToxicCommentClassifier.utils.common import save_json
+from src.ToxicCommentClassifier.utils.text_utils import LABELS, clean_text
+from src.ToxicCommentClassifier.utils.mlflow_utils import log_mlflow_experiment
 from src.ToxicCommentClassifier.logger import logger
 from src.ToxicCommentClassifier.exception import CustomException
 from src.ToxicCommentClassifier.entity import BiLSTMEvaluationConfig
-from pathlib import Path
-import mlflow
-import dagshub
-
-LABELS = ["toxic", "severe_toxic", "obscene", "threat", "insult", "identity_hate"]
-
-
-def clean_text(text):
-    """Same cleaning function used by the TF-IDF pipeline."""
-    text = "" if pd.isna(text) else str(text).lower()
-    text = re.sub(r"\n", " ", text)
-    text = re.sub(r"https?://\S+|www\.\S+", " URL ", text)
-    return re.sub(r"\s+", " ", text).strip() or "unknown"
 
 
 class BiLSTMEvaluation:
@@ -38,7 +26,6 @@ class BiLSTMEvaluation:
             test_df = pd.read_csv(self.config.test_data_path)
             test_df["text_clean"] = test_df["comment_text"].map(clean_text)
 
-            # Check if labels exist
             if not set(LABELS).issubset(test_df.columns):
                 logger.warning("Test dataset has no labels. BiLSTM Evaluation aborted.")
                 return
@@ -73,7 +60,7 @@ class BiLSTMEvaluation:
             # --- 4. Predict ---
             logger.info("Predicting on test set...")
             test_probabilities = model.predict(X_test, batch_size=256, verbose=1)
-            
+
             # Apply per-label optimal thresholds
             test_predictions = np.zeros_like(test_probabilities, dtype=int)
             for i, label in enumerate(LABELS):
@@ -114,17 +101,15 @@ class BiLSTMEvaluation:
             logger.info(f"Saving metrics to {self.config.metric_file_name}")
             save_json(path=Path(self.config.metric_file_name), data=metrics)
 
-            # --- 7. Log to MLflow ---
-            logger.info("Initializing MLFlow via Dagshub...")
-            dagshub.init(repo_owner='vyash0048', repo_name='Toxic-Comment-Classifier', mlflow=True)
+            # --- 7. Log to MLflow (fault-tolerant) ---
+            mlflow_params = {
+                **{f"bilstm_{k}": v for k, v in self.config.all_params.get("BiLSTMTraining", {}).items()},
+                **{f"preprocess_{k}": v for k, v in self.config.all_params.get("DataPreprocessing", {}).items()},
+            }
+            mlflow_metrics = {f"bilstm_{k}": v for k, v in metrics.items()}
+            log_mlflow_experiment(params=mlflow_params, metrics=mlflow_metrics, run_name="BiLSTM")
 
-            logger.info("Logging BiLSTM metrics to MLFlow...")
-            with mlflow.start_run(run_name="BiLSTM"):
-                mlflow.log_params({f"bilstm_{k}": v for k, v in self.config.all_params.get("BiLSTMTraining", {}).items()})
-                mlflow.log_params({f"preprocess_{k}": v for k, v in self.config.all_params.get("DataPreprocessing", {}).items()})
-                mlflow.log_metrics({f"bilstm_{k}": v for k, v in metrics.items()})
-
-            logger.info("BiLSTM evaluation and MLflow logging completed successfully!")
+            logger.info("BiLSTM evaluation completed successfully!")
 
         except Exception as e:
             raise CustomException(e, sys)

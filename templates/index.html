@@ -237,6 +237,55 @@
             font-weight: 600;
         }
 
+        .verdict-banner {
+            display: inline-block;
+            margin-bottom: 1.25rem;
+            padding: 0.35rem 0.9rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+        }
+
+        .verdict-banner.safe {
+            background: rgba(34, 197, 94, 0.15);
+            color: #4ade80;
+            border: 1px solid rgba(34, 197, 94, 0.35);
+        }
+
+        .verdict-banner.toxic {
+            background: rgba(239, 68, 68, 0.15);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.35);
+        }
+
+        .card-meta {
+            margin-top: 0.5rem;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .card-badge {
+            display: inline-block;
+            margin-top: 0.45rem;
+            padding: 0.15rem 0.55rem;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .card-badge.flagged {
+            background: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+        }
+
+        .card-badge.safe {
+            background: rgba(34, 197, 94, 0.2);
+            color: #4ade80;
+        }
+
         .grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -327,6 +376,7 @@
         <div class="results" id="resultsContainer">
             <div class="results-title">Analysis Results</div>
             <div class="results-model-label" id="resultsModelLabel">Model: <span>Logistic Regression</span></div>
+            <div id="verdictBanner"></div>
             <div class="grid" id="metricsGrid">
                 <!-- Cards injected here via JS -->
             </div>
@@ -402,25 +452,49 @@
                 if(data.error) {
                     alert("Error: " + data.error);
                 } else {
-                    // Update model label in results
+                    // Update model label and verdict in results
                     const usedModel = data.model || selectedModel;
                     document.getElementById('resultsModelLabel').innerHTML = 
                         `Model: <span>${modelNames[usedModel] || usedModel}</span>`;
 
+                    const verdictBanner = document.getElementById('verdictBanner');
+                    if (typeof data.is_toxic === 'boolean') {
+                        verdictBanner.innerHTML = data.is_toxic
+                            ? '<div class="verdict-banner toxic">Toxic Content Flagged</div>'
+                            : '<div class="verdict-banner safe">No Toxicity Flagged</div>';
+                    } else {
+                        verdictBanner.innerHTML = '';
+                    }
+
                     // Build Cards
                     grid.innerHTML = '';
                     const preds = data.predictions;
+                    const thresholds = data.thresholds || {};
+                    const flagged = data.flagged || {};
                     
                     for (const [label, prob] of Object.entries(preds)) {
                         const card = document.createElement('div');
                         card.className = 'card';
                         
                         const percentage = (prob * 100).toFixed(1);
-                        const color = getColorForProbability(prob);
+                        const hasThreshold = typeof thresholds[label] === 'number';
+                        const isFlagged = typeof flagged[label] === 'boolean' ? flagged[label] : prob >= 0.5;
+                        const color = hasThreshold
+                            ? (isFlagged ? 'var(--danger-color)' : 'var(--safe-color)')
+                            : getColorForProbability(prob);
+
+                        const thresholdMeta = hasThreshold
+                            ? `<div class="card-meta">Threshold: ${(thresholds[label] * 100).toFixed(0)}%</div>`
+                            : '';
+                        const flagBadge = hasThreshold
+                            ? `<div class="card-badge ${isFlagged ? 'flagged' : 'safe'}">${isFlagged ? 'Flagged' : 'Safe'}</div>`
+                            : '';
 
                         card.innerHTML = `
                             <div class="card-label">${label.replace('_', ' ')}</div>
                             <div class="card-value" style="color: ${color}">${percentage}%</div>
+                            ${thresholdMeta}
+                            ${flagBadge}
                         `;
                         grid.appendChild(card);
                     }

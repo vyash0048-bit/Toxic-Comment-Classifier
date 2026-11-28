@@ -2,6 +2,9 @@ pandas
 numpy
 scikit-learn
 Flask
+gunicorn
+gradio
+spaces
 dvc
 python-box
 ensure
@@ -9,13 +12,8 @@ joblib
 pyYAML
 tqdm
 types-PyYAML
-matplotlib
-seaborn
-Flask-Cors
 pymongo
 python-dotenv
 mlflow
 dagshub
 tensorflow
-gensim
-spaces

@@ -67,6 +67,7 @@ class ConfigurationManager:
             train_data_path=Path(config.train_data_path),
             test_data_path=Path(config.test_data_path),
             model_name=config.model_name,
+            optimal_thresholds_path=Path(config.optimal_thresholds_path),
             solver=params.solver,
             C=params.C,
             max_iter=params.max_iter,
@@ -85,6 +86,7 @@ class ConfigurationManager:
             root_dir=Path(config.root_dir),
             test_data_path=Path(config.test_data_path),
             model_path=Path(config.model_path),
+            optimal_thresholds_path=Path(config.optimal_thresholds_path),
             metric_file_name=Path(config.metric_file_name),
             all_params=self.params
         )
@@ -94,6 +96,7 @@ class ConfigurationManager:
     def get_bilstm_training_config(self) -> BiLSTMTrainingConfig:
         config = self.config.bilstm_training
         params = self.params.BiLSTMTraining
+        split_params = self.params.DataPreprocessing
 
         create_directories([config.root_dir])
 
@@ -104,6 +107,8 @@ class ConfigurationManager:
             tokenizer_path=Path(config.tokenizer_path),
             model_path=Path(config.model_path),
             optimal_thresholds_path=Path(config.optimal_thresholds_path),
+            test_size=split_params.test_size,
+            random_state=split_params.random_state,
             max_vocab_size=params.max_vocab_size,
             max_seq_len=params.max_seq_len,
             embedding_dim=params.embedding_dim,

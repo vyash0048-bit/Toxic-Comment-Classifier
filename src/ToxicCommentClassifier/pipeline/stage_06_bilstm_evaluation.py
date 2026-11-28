@@ -1,4 +1,3 @@
-import os
 from src.ToxicCommentClassifier.config.configuration import ConfigurationManager
 from src.ToxicCommentClassifier.components.bilstm_evaluation import BiLSTMEvaluation
 from src.ToxicCommentClassifier.logger import logger

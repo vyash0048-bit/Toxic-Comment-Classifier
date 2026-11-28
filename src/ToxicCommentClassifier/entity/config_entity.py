@@ -30,6 +30,7 @@ class ModelTrainingConfig:
     train_data_path: Path
     test_data_path: Path
     model_name: str
+    optimal_thresholds_path: Path
     solver: str
     C: float
     max_iter: int
@@ -41,6 +42,7 @@ class ModelEvaluationConfig:
     root_dir: Path
     test_data_path: Path
     model_path: Path
+    optimal_thresholds_path: Path
     metric_file_name: Path
     all_params: dict
 
@@ -52,6 +54,8 @@ class BiLSTMTrainingConfig:
     tokenizer_path: Path
     model_path: Path
     optimal_thresholds_path: Path
+    test_size: float
+    random_state: int
     max_vocab_size: int
     max_seq_len: int
     embedding_dim: int

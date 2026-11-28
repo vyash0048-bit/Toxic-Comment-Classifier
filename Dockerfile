@@ -25,18 +25,18 @@ COPY --from=builder /install /usr/local
 
 # Set environment variables
 ENV HOME=/home/user \
-    PATH=/home/user/.local/bin:$PATH
+    PATH=/home/user/.local/bin:$PATH \
+    PORT=5000
 
 WORKDIR /home/user/app
 
-# Copy application code (respects .dockerignore)
+# Copy application code and inference artifacts (respects .dockerignore)
 COPY --chown=user:user . .
 
 USER user
 
-# Expose port 5000 for the Flask web server
+# Expose port 5000 for the Gunicorn Flask server
 EXPOSE 5000
 
-# Start the Flask app
-ENV PORT=5000
-CMD ["python", "flask_app.py"]
+# Single worker + 4 threads avoids duplicating TensorFlow memory across processes
+CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 1 --threads 4 --timeout 120 flask_app:app"]

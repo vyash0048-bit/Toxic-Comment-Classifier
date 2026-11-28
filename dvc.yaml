@@ -48,6 +48,7 @@ stages:
       - ModelTraining.verbose
     outs:
       - artifacts/model_training/model.joblib
+      - artifacts/model_training/optimal_thresholds.joblib
 
   model_evaluation:
     cmd: python -m src.ToxicCommentClassifier.pipeline.stage_04_model_evaluation
@@ -57,6 +58,7 @@ stages:
       - config/config.yaml
       - artifacts/data_preprocessing/preprocessed_blind_test.joblib
       - artifacts/model_training/model.joblib
+      - artifacts/model_training/optimal_thresholds.joblib
     outs:
       - artifacts/model_evaluation/metrics.json
 
@@ -68,6 +70,9 @@ stages:
       - config/config.yaml
       - artifacts/data_ingestion/train.csv
     params:
+      - DataPreprocessing.test_size
+      - DataPreprocessing.random_state
+      - BiLSTMTraining.max_vocab_size
       - BiLSTMTraining.max_seq_len
       - BiLSTMTraining.embedding_dim
       - BiLSTMTraining.lstm_units
@@ -79,6 +84,7 @@ stages:
     outs:
       - artifacts/bilstm_training/bilstm_model.keras
       - artifacts/bilstm_training/keras_tokenizer.joblib
+      - artifacts/bilstm_training/tokenizer_config.json
       - artifacts/bilstm_training/optimal_thresholds.joblib
 
   bilstm_evaluation:

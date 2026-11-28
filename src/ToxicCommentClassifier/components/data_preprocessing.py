@@ -1,8 +1,5 @@
-import os
 import sys
-import re
 import pandas as pd
-import numpy as np
 import joblib
 from sklearn.model_selection import train_test_split
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -10,14 +7,7 @@ from sklearn.pipeline import FeatureUnion
 from src.ToxicCommentClassifier.logger import logger
 from src.ToxicCommentClassifier.exception import CustomException
 from src.ToxicCommentClassifier.entity import DataPreprocessingConfig
-
-LABELS = ["toxic", "severe_toxic", "obscene", "threat", "insult", "identity_hate"]
-
-def clean_text(text):
-    text = "" if pd.isna(text) else str(text).lower()
-    text = re.sub(r"\n", " ", text)
-    text = re.sub(r"https?://\S+|www\.\S+", " URL ", text)
-    return re.sub(r"\s+", " ", text).strip() or "unknown"
+from src.ToxicCommentClassifier.utils.text_utils import LABELS, clean_text
 
 class DataPreprocessing:
     def __init__(self, config: DataPreprocessingConfig):

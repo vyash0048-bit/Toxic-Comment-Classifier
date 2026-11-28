@@ -10,100 +10,101 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
-    
+
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-          
-      - name: Deploy to AWS EC2 via SSH
+      - name: Deploy Dockerized App to AWS EC2 via SSH
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          DAGSHUB_USER_TOKEN: ${{ secrets.DAGSHUB_USER_TOKEN }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
+          envs: DAGSHUB_USER_TOKEN
           command_timeout: 30m
           script: |
-            # Clone the repository if it doesn't exist yet
-            if [ ! -d "$HOME/Toxic-Comment-Classifier" ]; then
-              git clone https://github.com/vyash0048-bit/Toxic-Comment-Classifier.git $HOME/Toxic-Comment-Classifier
+            set -e
+
+            if [ -z "$DAGSHUB_USER_TOKEN" ]; then
+              echo "Error: DAGSHUB_USER_TOKEN secret is not set."
+              exit 1
             fi
-            
-            cd ~/Toxic-Comment-Classifier
-            
+
+            # Clone repository if not present
+            if [ ! -d "$HOME/Toxic-Comment-Classifier" ]; then
+              git clone https://github.com/vyash0048-bit/Toxic-Comment-Classifier.git "$HOME/Toxic-Comment-Classifier"
+            fi
+
+            cd "$HOME/Toxic-Comment-Classifier"
             git pull origin main
-            
-            # Stop any running instance
+
+            # Stop any legacy systemd process or running container and reclaim disk space
             sudo systemctl stop toxic-app 2>/dev/null || true
-            
-            # Free up disk space BEFORE pulling heavy models
-            sudo docker system prune -a -f 2>/dev/null || true
-            sudo apt-get clean 2>/dev/null || true
-            sudo rm -rf /var/cache/apt/archives/* 2>/dev/null || true
-            rm -rf venv 2>/dev/null || true
-            rm -rf .dvc/cache 2>/dev/null || true
+            docker stop toxic-app 2>/dev/null || true
+            docker rm toxic-app 2>/dev/null || true
+            docker system prune -af 2>/dev/null || true
+            rm -rf venv .dvc/cache 2>/dev/null || true
             df -h /
-            
-            # Install uv if not present (manages Python versions automatically)
+
+            # Install uv if not present
             if ! command -v uv &> /dev/null; then
               curl -LsSf https://astral.sh/uv/install.sh | sh
               export PATH="$HOME/.local/bin:$PATH"
             fi
-            
+            export PATH="$HOME/.local/bin:$PATH"
+
             # Install DVC globally using uv
             uv tool install dvc
-            export PATH="$HOME/.local/bin:$PATH"
-            
-            # Pull model files from DagsHub using DVC
-            export DAGSHUB_USER_TOKEN="cf91bd3261b036597f4bf09e72ec56ec5d602008"
+
+            # Pull inference artifacts from DagsHub using GitHub Secret
             dvc remote modify origin --local auth basic
             dvc remote modify origin --local user vyash0048
-            dvc remote modify origin --local password $DAGSHUB_USER_TOKEN
-            dvc pull artifacts/bilstm_training/bilstm_model.keras \
-                     artifacts/bilstm_training/keras_tokenizer.joblib \
-                     artifacts/bilstm_training/optimal_thresholds.joblib \
-                     artifacts/model_training/model.joblib \
-                     artifacts/data_preprocessing/vectorizer.joblib \
-                     -r origin
-            
+            dvc remote modify origin --local password "$DAGSHUB_USER_TOKEN"
+
+            dvc pull \
+              artifacts/bilstm_training/bilstm_model.keras \
+              artifacts/bilstm_training/keras_tokenizer.joblib \
+              artifacts/bilstm_training/optimal_thresholds.joblib \
+              artifacts/model_training/model.joblib \
+              artifacts/data_preprocessing/vectorizer.joblib \
+              -r origin
+
+            # Pull optional newer artifacts if already pushed to DVC remote
+            dvc pull artifacts/model_training/optimal_thresholds.joblib -r origin || true
+            dvc pull artifacts/bilstm_training/tokenizer_config.json -r origin || true
+
+            # Generate tokenizer_config.json if not yet tracked in remote
+            if [ ! -f artifacts/bilstm_training/tokenizer_config.json ]; then
+              uv run --python 3.12 --with tensorflow-cpu --with joblib python convert_tokenizer.py
+            fi
+
             # Verify model files
             echo "--- FILE SIZES ---"
             du -h artifacts/bilstm_training/bilstm_model.keras || true
+            du -h artifacts/bilstm_training/tokenizer_config.json || true
             du -h artifacts/model_training/model.joblib || true
-            echo "-----------------"
-            
-            # Install uv if not present (manages Python versions automatically)
-            if ! command -v uv &> /dev/null; then
-              curl -LsSf https://astral.sh/uv/install.sh | sh
-              export PATH="$HOME/.local/bin:$PATH"
-            fi
-            
-            # Set up virtual environment with Python 3.12 via uv
-            rm -rf venv
-            uv venv --python 3.12 venv
-            source venv/bin/activate
-            python --version
-            uv pip install -r requirements-deploy.txt
-            
-            # Create systemd service for auto-start on boot
-            sudo tee /etc/systemd/system/toxic-app.service > /dev/null <<EOF
-            [Unit]
-            Description=Toxic Comment Classifier Flask App
-            After=network.target
-            
-            [Service]
-            User=$(whoami)
-            WorkingDirectory=$HOME/Toxic-Comment-Classifier
-            ExecStart=$HOME/Toxic-Comment-Classifier/venv/bin/python $HOME/Toxic-Comment-Classifier/flask_app.py
-            Environment=PORT=5000
-            Restart=always
-            RestartSec=5
-            
-            [Install]
-            WantedBy=multi-user.target
-            EOF
-            
-            # Enable and start the service
-            sudo systemctl daemon-reload
-            sudo systemctl enable toxic-app
-            sudo systemctl restart toxic-app
-            sudo systemctl status toxic-app --no-pager
+            echo "------------------"
+
+            # Build and run production Docker container
+            docker build -t toxic-comment-classifier:latest .
+            docker run -d \
+              --name toxic-app \
+              --restart unless-stopped \
+              -p 5000:5000 \
+              -e PORT=5000 \
+              toxic-comment-classifier:latest
+
+            # Post-deploy health check
+            echo "Waiting for /health endpoint..."
+            for i in $(seq 1 15); do
+              if curl -fsS http://localhost:5000/health; then
+                echo ""
+                echo "Deployment healthy!"
+                exit 0
+              fi
+              sleep 2
+            done
+
+            echo "Health check failed! Container logs:"
+            docker logs toxic-app
+            exit 1

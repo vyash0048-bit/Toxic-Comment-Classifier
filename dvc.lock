@@ -5,16 +5,16 @@ stages:
     deps:
     - path: config/config.yaml
       hash: md5
-      md5: dc23bc56a6774d8622d890cc7df38457
-      size: 1859
+      md5: b3084f5513a36dea57078c33e83aa641
+      size: 2017
     - path: src/ToxicCommentClassifier/components/data_ingestion.py
       hash: md5
       md5: 1abbdacd666e9d100a631420017c9b57
       size: 2788
     - path: src/ToxicCommentClassifier/pipeline/stage_01_data_ingestion.py
       hash: md5
-      md5: 07360c44617f01bff2c8a7ef2d0d7417
-      size: 911
+      md5: 1d18d39e4958f9e46bf6526c95c1f2cf
+      size: 901
     outs:
     - path: artifacts/data_ingestion/test.csv
       hash: md5
@@ -38,16 +38,16 @@ stages:
       size: 68586250
     - path: config/config.yaml
       hash: md5
-      md5: dc23bc56a6774d8622d890cc7df38457
-      size: 1859
+      md5: b3084f5513a36dea57078c33e83aa641
+      size: 2017
     - path: src/ToxicCommentClassifier/components/data_preprocessing.py
       hash: md5
-      md5: 2cafeef31630358194e966df23f446a0
-      size: 5055
+      md5: 81f7b87d4c04720307d2b81359301e2d
+      size: 4777
     - path: src/ToxicCommentClassifier/pipeline/stage_02_data_preprocessing.py
       hash: md5
-      md5: 26ef5976bdcc7c592ff0a0e32796538f
-      size: 960
+      md5: 0a024b3a8a2fe35e7f978491f051bff4
+      size: 950
     params:
       params.yaml:
         DataPreprocessing.char_max_features: 60000
@@ -77,7 +77,7 @@ stages:
       size: 1196310348
     - path: artifacts/data_preprocessing/vectorizer.joblib
       hash: md5
-      md5: 66db8442110bcb2742f4e9aa6ebae3f7
+      md5: c1ea284b91eb5df0f1d9e08e0f857beb
       size: 4056143
   model_training:
     cmd: python -m src.ToxicCommentClassifier.pipeline.stage_03_model_training
@@ -92,28 +92,32 @@ stages:
       size: 1196310348
     - path: config/config.yaml
       hash: md5
-      md5: dc23bc56a6774d8622d890cc7df38457
-      size: 1859
+      md5: b3084f5513a36dea57078c33e83aa641
+      size: 2017
     - path: src/ToxicCommentClassifier/components/model_training.py
       hash: md5
-      md5: a7c2cdda21612fe66ddb8d6a79b9812b
-      size: 2616
+      md5: 4e1f08836d9937aed8a3bbbfbaf99ce5
+      size: 3094
     - path: src/ToxicCommentClassifier/pipeline/stage_03_model_training.py
       hash: md5
-      md5: c9945aa1437f420447a9a5e3b283c168
-      size: 1132
+      md5: e44943b4d3ce4be454cc779caca8ac97
+      size: 877
     params:
       params.yaml:
         ModelTraining.C: 0.5
-        ModelTraining.max_iter: 1
+        ModelTraining.max_iter: 200
         ModelTraining.n_jobs: 1
         ModelTraining.solver: saga
         ModelTraining.verbose: 1
     outs:
     - path: artifacts/model_training/model.joblib
       hash: md5
-      md5: 7b74e7f05a1ca195b4a36950f172d758
+      md5: 710ea8db4c2dce7b53298b964a802587
       size: 5284117
+    - path: artifacts/model_training/optimal_thresholds.joblib
+      hash: md5
+      md5: 25754fc58996fa1727443a2f053125cc
+      size: 137
   model_evaluation:
     cmd: python -m src.ToxicCommentClassifier.pipeline.stage_04_model_evaluation
     deps:
@@ -123,25 +127,29 @@ stages:
       size: 568956044
     - path: artifacts/model_training/model.joblib
       hash: md5
-      md5: 7b74e7f05a1ca195b4a36950f172d758
+      md5: 710ea8db4c2dce7b53298b964a802587
       size: 5284117
+    - path: artifacts/model_training/optimal_thresholds.joblib
+      hash: md5
+      md5: 25754fc58996fa1727443a2f053125cc
+      size: 137
     - path: config/config.yaml
       hash: md5
-      md5: dc23bc56a6774d8622d890cc7df38457
-      size: 1859
+      md5: b3084f5513a36dea57078c33e83aa641
+      size: 2017
     - path: src/ToxicCommentClassifier/components/model_evaluation.py
       hash: md5
-      md5: 4e3b1b2345b8d856d61a2d7676b75dba
-      size: 3442
+      md5: c928f59c3d8433d915fdc1bc8b60a26d
+      size: 3890
     - path: src/ToxicCommentClassifier/pipeline/stage_04_model_evaluation.py
       hash: md5
-      md5: 8467bbeb16bed7ab70e4a0d388b8e03e
-      size: 920
+      md5: c3573e3781f30141695ef5f947d61da6
+      size: 910
     outs:
     - path: artifacts/model_evaluation/metrics.json
       hash: md5
-      md5: d1892ab72503ce7731b85464eb94e5e4
-      size: 1609
+      md5: 7e9c9eb1a8e88a2b83ee65bd8bdcb632
+      size: 1589
   bilstm_training:
     cmd: python -m src.ToxicCommentClassifier.pipeline.stage_05_bilstm_training
     deps:
@@ -151,16 +159,16 @@ stages:
       size: 68586250
     - path: config/config.yaml
       hash: md5
-      md5: dc23bc56a6774d8622d890cc7df38457
-      size: 1859
+      md5: b3084f5513a36dea57078c33e83aa641
+      size: 2017
     - path: src/ToxicCommentClassifier/components/bilstm_training.py
       hash: md5
-      md5: e639b26d506ab20dc4fbcfe4484581d4
-      size: 8771
+      md5: e69833012d6209822f80661e75273b97
+      size: 9060
     - path: src/ToxicCommentClassifier/pipeline/stage_05_bilstm_training.py
       hash: md5
-      md5: 0bd0b711dbe59a3ecd4db6251c3daa33
-      size: 1103
+      md5: 55fe5f6f764c1c515e3d7927675cf421
+      size: 889
     params:
       params.yaml:
         BiLSTMTraining.batch_size: 256
@@ -170,35 +178,42 @@ stages:
         BiLSTMTraining.learning_rate: 0.001
         BiLSTMTraining.lstm_units: 128
         BiLSTMTraining.max_seq_len: 150
+        BiLSTMTraining.max_vocab_size: 20000
         BiLSTMTraining.spatial_dropout: 0.2
+        DataPreprocessing.random_state: 42
+        DataPreprocessing.test_size: 0.2
     outs:
     - path: artifacts/bilstm_training/bilstm_model.keras
       hash: md5
-      md5: 855630a6cbff44f73e72d816b982ad22
-      size: 29523303
+      md5: 85f03de1f1b4ece50b2a51807351f565
+      size: 29523304
     - path: artifacts/bilstm_training/keras_tokenizer.joblib
       hash: md5
-      md5: e6cbae43260ce65d39d06a1e8c7d195e
-      size: 8498465
+      md5: 13d8721314d37fe4a08ffb9688683a14
+      size: 7900765
     - path: artifacts/bilstm_training/optimal_thresholds.joblib
       hash: md5
-      md5: 1e14e35a47c6b23a0405ed2db0e00d9a
+      md5: f3f5a9d8959ed746591dd56d81608808
       size: 137
+    - path: artifacts/bilstm_training/tokenizer_config.json
+      hash: md5
+      md5: 6d0ea9c7c3d5e10efdc0888eaca2d612
+      size: 3497320
   bilstm_evaluation:
     cmd: python -m 
       src.ToxicCommentClassifier.pipeline.stage_06_bilstm_evaluation
     deps:
     - path: artifacts/bilstm_training/bilstm_model.keras
       hash: md5
-      md5: 0caabdcc1241913c24d15cb8ecd15ec9
+      md5: 85f03de1f1b4ece50b2a51807351f565
       size: 29523304
     - path: artifacts/bilstm_training/keras_tokenizer.joblib
       hash: md5
-      md5: 297ee520b45cb6b183cfdf0f42da8253
-      size: 8498465
+      md5: 13d8721314d37fe4a08ffb9688683a14
+      size: 7900765
     - path: artifacts/bilstm_training/optimal_thresholds.joblib
       hash: md5
-      md5: 04e046e9c545ca5275c61f47a41a3835
+      md5: f3f5a9d8959ed746591dd56d81608808
       size: 137
     - path: artifacts/data_ingestion/test.csv
       hash: md5
@@ -206,21 +221,21 @@ stages:
       size: 64224049
     - path: config/config.yaml
       hash: md5
-      md5: dc23bc56a6774d8622d890cc7df38457
-      size: 1859
+      md5: b3084f5513a36dea57078c33e83aa641
+      size: 2017
     - path: src/ToxicCommentClassifier/components/bilstm_evaluation.py
       hash: md5
-      md5: 590aca96d4984c765bd8c0e09661ece6
-      size: 5610
+      md5: 62cc2b0c6a560c92344ff369625cb2db
+      size: 5113
     - path: src/ToxicCommentClassifier/pipeline/stage_06_bilstm_evaluation.py
       hash: md5
-      md5: 94baf39452a7dbfab32b0f208f8a38de
-      size: 932
+      md5: 294a00a5cefd1e9c4554bf8e279a048e
+      size: 922
     params:
       params.yaml:
         BiLSTMTraining.max_seq_len: 150
     outs:
     - path: artifacts/bilstm_evaluation/metrics.json
       hash: md5
-      md5: f76801fe4c493e63c547d49d3916f879
-      size: 1607
+      md5: 309cbb2a84f3db9819b5780f84b9bf46
+      size: 1593

@@ -8,8 +8,8 @@ from sklearn.metrics import roc_auc_score
 from src.ToxicCommentClassifier.logger import logger
 from src.ToxicCommentClassifier.exception import CustomException
 from src.ToxicCommentClassifier.entity import ModelTrainingConfig
+from src.ToxicCommentClassifier.utils.text_utils import LABELS, find_optimal_thresholds
 
-LABELS = ["toxic", "severe_toxic", "obscene", "threat", "insult", "identity_hate"]
 
 class ModelTraining:
     def __init__(self, config: ModelTrainingConfig):
@@ -29,8 +29,8 @@ class ModelTraining:
 
             logger.info("Initializing LogisticRegression wrapped in OneVsRestClassifier with params.yaml config")
             model = OneVsRestClassifier(LogisticRegression(
-                solver=self.config.solver, 
-                C=self.config.C, 
+                solver=self.config.solver,
+                C=self.config.C,
                 max_iter=self.config.max_iter,
                 n_jobs=self.config.n_jobs,
                 verbose=self.config.verbose
@@ -47,13 +47,21 @@ class ModelTraining:
                 label: roc_auc_score(y_validation[label], validation_probabilities[:, i])
                 for i, label in enumerate(LABELS)
             }, name="ROC-AUC")
-            
+
             logger.info(f"Per-label ROC-AUC:\n{per_label_auc.to_frame()}")
             logger.info(f"Mean ROC-AUC: {per_label_auc.mean():.4f}")
+
+            logger.info("Finding optimal per-label thresholds on validation set...")
+            optimal_thresholds = find_optimal_thresholds(y_validation, validation_probabilities)
+            for label, thresh in optimal_thresholds.items():
+                logger.info(f"  {label}: threshold={thresh:.2f}")
 
             model_save_path = os.path.join(self.config.root_dir, self.config.model_name)
             logger.info(f"Saving the trained model to {model_save_path}")
             joblib.dump(model, model_save_path)
+
+            logger.info(f"Saving optimal thresholds to {self.config.optimal_thresholds_path}")
+            joblib.dump(optimal_thresholds, self.config.optimal_thresholds_path)
 
             logger.info("Model training and validation completed successfully!")
 
